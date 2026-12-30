@@ -1,0 +1,25 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm ci --prefix tests/quality --ignore-scripts --no-audit --no-fund
+      - run: npm test --prefix tests/quality
+      - run: node tests/validation-smoke.mjs --docker
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: node tests/browser.mjs
+      - run: node tests/changes-browser.mjs
+      - run: npm run stack:up
+      - if: always()
+        run: npm run stack:down

@@ -1,0 +1,62 @@
+# Local integration stack. Do not expose databases to the public Internet.
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    command: [redis-server, --appendonly, "yes"]
+    restart: unless-stopped
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  qdrant:
+    image: qdrant/qdrant:v1.14.1
+    restart: unless-stopped
+    volumes: [qdrant-data:/qdrant/storage]
+  api:
+    build: .
+    env_file:
+      - .env
+      - path: .env.github
+        required: false
+    environment:
+      NODE_ENV: development
+      APP_ORIGIN: http://localhost:4000
+      MONGO_URL: mongodb://mongo:27017
+      REDIS_URL: redis://redis:6379
+      QDRANT_URL: http://qdrant:6333
+      PORT: 4000
+      DEVPILOT_LOCAL_CHECKS: "1"
+    # Local access only
+    ports: ["127.0.0.1:4000:4000"]
+    depends_on:
+      mongo: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      qdrant: { condition: service_started }
+  worker:
+    build: .
+    command: [node, apps/worker/src/index.js]
+    env_file: .env
+    environment:
+      NODE_ENV: development
+      MONGO_URL: mongodb://mongo:27017
+      REDIS_URL: redis://redis:6379
+      QDRANT_URL: http://qdrant:6333
+    depends_on:
+      mongo: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      qdrant: { condition: service_started }
+volumes:
+  mongo-data:
+  redis-data:
+  qdrant-data:

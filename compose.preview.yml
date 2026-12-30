@@ -1,0 +1,22 @@
+# Overlay for an isolated, access-controlled HTTPS preview on a separate host.
+# Keep the API bound to 127.0.0.1. Terminate TLS on a local reverse proxy.
+x-preview: &preview
+  NODE_ENV: production
+  APP_ORIGIN: "${PREVIEW_ORIGIN:?Set PREVIEW_ORIGIN to the HTTPS origin}"
+  JWT_SECRET: "${PREVIEW_JWT_SECRET:?Set a private random secret of at least 32 characters}"
+  AI_MODE: demo
+  DEVPILOT_LOCAL_CHECKS: "0"
+  GITHUB_TOKEN: ""
+  GITHUB_APP_CLIENT_ID: ""
+  GITHUB_APP_CLIENT_SECRET: ""
+  GITHUB_APP_STORAGE_KEY: ""
+  GITHUB_APP_SLUG: ""
+  GEMINI_API_KEY: ""
+  OPENAI_API_KEY: ""
+services:
+  api:
+    environment: *preview
+    restart: unless-stopped
+  worker:
+    environment: *preview
+    restart: unless-stopped
